@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+
+</body><!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>商品名录</title>
+    <!-- 引入SheetJS Excel生成库 -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <style>
+        /* 全局重置 & 基础样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "微软雅黑", sans-serif;
+        }
+
+        body {
+            background-color: #F9F6F0;
+            color: #3e3e3e;
+            max-width: 480px;
+            margin: 0 auto;
+            padding-bottom: 80px;
+            min-height: 100vh;
+        }
+
+        /* 顶部标题 & 计数 */
+        .header {
+            text-align: center;
+            padding: 15px 10px;
+            position: sticky;
+            top: 0;
+            background-color: #F9F6F0;
+            z-index: 90;
+        }
+
+        .title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .count {
+            font-size: 20px;
+            font-weight: bold;
+            color: #6B8E7B;
+        }
+
+        /* 固定顶部输入区域 */
+        .input-card {
+            position: sticky;
+            top: 70px;
+            background: #FFFFFF;
+            margin: 0 15px 15px;
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 5%;
+            z-index: 90;
+        }
+
+        #productInput {
+            width: 70%;
+            padding: 12px 15px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            font-size: 20px;
+            outline: none;
+        }
+
+        #addBtn {
+            width: 25%;
+            background: #B7C4A8;
+            color: #3e3e3e;
+            border: none;
+            border-radius: 8px;
+            font-size: 20px;
+            cursor: pointer;
+            min-height: 48px;
+            transition: transform 0.1s;
+        }
+
+        /* 商品列表区域 */
+        .list-container {
+            margin: 0 15px;
+            background: #FFFFFF;
+            border-radius: 12px;
+            padding: 10px;
+            max-height: calc(100vh - 220px);
+            overflow-y: auto;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .product-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 10px;
+            border-bottom: 1px solid #f5f5f5;
+            min-height: 60px;
+            font-size: 20px;
+        }
+
+        .product-item:last-child {
+            border-bottom: none;
+        }
+
+        .index {
+            width: 40px;
+            font-weight: bold;
+        }
+
+        .name {
+            flex: 1;
+            padding: 0 10px;
+        }
+
+        .edit-input {
+            flex: 1;
+            padding: 8px 10px;
+            font-size: 20px;
+            border: 1px solid #B7C4A8;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        .action-btn {
+            font-size: 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            min-width: 48px;
+            min-height: 48px;
+            padding: 5px;
+        }
+
+        /* 删除按钮二次确认样式 */
+        .delete-wait {
+            background-color: #C88B8B !important;
+            color: white;
+            border-radius: 6px;
+        }
+
+        /* 底部导出按钮 */
+        .export-footer {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 432px;
+            padding: 15px;
+            background-color: #F9F6F0;
+            z-index: 90;
+        }
+
+        #exportBtn {
+            width: 100%;
+            background: #B7C4A8;
+            color: #3e3e3e;
+            border: none;
+            border-radius: 12px;
+            font-size: 20px;
+            padding: 15px;
+            min-height: 48px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        /* 按钮触摸反馈 */
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* 提示浮层 */
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 30px;
+            border-radius: 10px;
+            color: white;
+            font-size: 20px;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toast-success {
+            background-color: #6B8E7B;
+        }
+
+        .toast-error {
+            background-color: #C88B8B;
+        }
+
+        /* 50条提醒模态框 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.3);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 20px;
+            width: 80%;
+            max-width: 320px;
+        }
+
+        .modal-btn {
+            margin-top: 20px;
+            padding: 10px 25px;
+            background: #B7C4A8;
+            border: none;
+            border-radius: 8px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部标题 -->
+    <div class="header">
+        <div class="title">商品名录</div>
+        <div class="count" id="totalCount">已录入：0 个</div>
+    </div>
+
+    <!-- 输入区域 -->
+    <div class="input-card">
+        <input type="text" id="productInput" placeholder="请输入商品名称" autocomplete="off">
+        <button id="addBtn">添加</button>
+    </div>
+
+    <!-- 商品列表 -->
+    <div class="list-container" id="productList"></div>
+
+    <!-- 底部导出按钮 -->
+    <div class="export-footer">
+        <button id="exportBtn">⬇️ 导出Excel表格</button>
+    </div>
+
+    <!-- 提示浮层 -->
+    <div class="toast" id="toast">
+        <span id="toastIcon"></span>
+        <span id="toastText"></span>
+    </div>
+
+    <!-- 50条提醒模态框 -->
+    <div class="modal" id="remindModal">
+        <div class="modal-content">
+            <p>已记录很多了，建议导出保存一次</p>
+            <button class="modal-btn" onclick="closeModal()">知道了</button>
+        </div>
+    </div>
+
+    <script>
+        // ===================== 核心数据管理 =====================
+        let productList = JSON.parse(localStorage.getItem('product_list')) || [];
+
+        // 初始化页面
+        window.onload = function() {
+            renderList();
+            bindEvents();
+        };
+
+        // ===================== 工具函数 =====================
+        // 格式化商品名称（去首尾空格+转小写，用于去重判断）
+        function formatName(name) {
+            return name.trim().toLowerCase();
+        }
+
+        // 显示提示浮层
+        function showToast(isSuccess, text) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const textEl = document.getElementById('toastText');
+
+            toast.className = 'toast ' + (isSuccess ? 'toast-success' : 'toast-error');
+            icon.textContent = isSuccess ? '✅' : '❌';
+            textEl.textContent = text;
+            toast.style.display = 'flex';
+
+            // 1.5秒后自动消失
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 1500);
+        }
+
+        // 显示50条提醒模态框
+        function showRemindModal() {
+            document.getElementById('remindModal').style.display = 'flex';
+        }
+
+        // 关闭提醒框
+        function closeModal() {
+            document.getElementById('remindModal').style.display = 'none';
+        }
+
+        // 保存数据到本地存储
+        function saveData() {
+            localStorage.setItem('product_list', JSON.stringify(productList));
+            renderList();
+        }
+
+        // ===================== 渲染列表 =====================
+        function renderList() {
+            const listEl = document.getElementById('productList');
+            const countEl = document.getElementById('totalCount');
+            const total = productList.length;
+
+            // 更新总数
+            countEl.textContent = `已录入：${total} 个`;
+
+            // 清空列表
+            listEl.innerHTML = '';
+
+            // 倒序渲染（最新录入在最上方）
+            productList.slice().reverse().forEach((item, index) => {
+                const realIndex = productList.length - 1 - index;
+                const itemEl = document.createElement('div');
+                itemEl.className = 'product-item';
+                itemEl.innerHTML = `
+                    <div class="index">${realIndex + 1}</div>
+                    <div class="name" id="name-${realIndex}">${item}</div>
+                    <button class="action-btn" onclick="editProduct(${realIndex})">✏️</button>
+                    <button class="action-btn" id="del-${realIndex}" onclick="deleteProduct(${realIndex})">🗑️</button>
+                `;
+                listEl.appendChild(itemEl);
+            });
+
+            // 50条倍数提醒
+            if(total > 0 && total % 50 === 0){
+                showRemindModal();
+            }
+        }
+
+        // ===================== 核心功能 =====================
+        // 添加商品
+        function addProduct() {
+            const input = document.getElementById('productInput');
+            let name = input.value.trim();
+
+            // 空值判断
+            if(!name) {
+                showToast(false, '请输入商品名称');
+                return;
+            }
+
+            // 去重判断
+            const formattedName = formatName(name);
+            const isExist = productList.some(item => formatName(item) === formattedName);
+
+            if(isExist) {
+                showToast(false, '已存在');
+                input.value = '';
+                return;
+            }
+
+            // 添加成功
+            productList.push(name);
+            saveData();
+            showToast(true, '录入成功');
+            input.value = '';
+        }
+
+        // 修改商品
+        function editProduct(index) {
+            const nameEl = document.getElementById(`name-${index}`);
+            const oldName = productList[index];
+            // 替换为输入框
+            nameEl.innerHTML = `<input type="text" class="edit-input" id="edit-${index}" value="${oldName}">
+                <button onclick="saveEdit(${index})">确认</button>
+                <button onclick="renderList()">取消</button>`;
+        }
+
+        // 保存修改
+        function saveEdit(index) {
+            const input = document.getElementById(`edit-${index}`);
+            let newName = input.value.trim();
+
+            if(!newName) {
+                showToast(false, '名称不能为空');
+                return;
+            }
+
+            // 去重校验
+            const formattedNew = formatName(newName);
+            const isExist = productList.some((item, i) => i !== index && formatName(item) === formattedNew);
+
+            if(isExist) {
+                showToast(false, '已存在');
+                return;
+            }
+
+            // 保存修改
+            productList[index] = newName;
+            saveData();
+            showToast(true, '修改成功');
+        }
+
+        // 删除商品（二次确认防误触）
+        let deleteTimer = null;
+        function deleteProduct(index) {
+            const delBtn = document.getElementById(`del-${index}`);
+
+            // 第一次点击：提示再点删除
+            if(!delBtn.classList.contains('delete-wait')) {
+                delBtn.classList.add('delete-wait');
+                delBtn.textContent = '再点删除';
+
+                // 3秒后重置按钮
+                clearTimeout(deleteTimer);
+                deleteTimer = setTimeout(() => {
+                    delBtn.classList.remove('delete-wait');
+                    delBtn.textContent = '🗑️';
+                }, 3000);
+                return;
+            }
+
+            // 第二次点击：确认删除
+            productList.splice(index, 1);
+            saveData();
+            showToast(true, '删除成功');
+        }
+
+        // 导出Excel
+        function exportExcel() {
+            if(productList.length === 0) {
+                showToast(false, '暂无数据可导出');
+                return;
+            }
+
+            // 构造Excel数据
+            const data = [['序号', '商品名称']];
+            productList.forEach((item, index) => {
+                data.push([index + 1, item]);
+            });
+
+            // 创建工作簿
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "商品名录");
+
+            // 生成文件名（日期动态生成）
+            const date = new Date();
+            const fileName = `商品名录_${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2,'0')}-${date.getDate().toString().padStart(2,'0')}.xlsx`;
+
+            // 兼容微信下载
+            XLSX.writeFile(wb, fileName);
+            showToast(true, '导出成功');
+        }
+
+        // 绑定事件
+        function bindEvents() {
+            // 添加按钮
+            document.getElementById('addBtn').addEventListener('click', addProduct);
+            // 回车添加
+            document.getElementById('productInput').addEventListener('keypress', (e) => {
+                if(e.key === 'Enter') addProduct();
+            });
+            // 导出按钮
+            document.getElementById('exportBtn').addEventListener('click', exportExcel);
+        }
+    </script>
+</body>
+</html>
+</html>
